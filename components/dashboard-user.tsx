@@ -11,19 +11,19 @@ export async function DashboardUser() {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-sm font-semibold text-white">
           {initial}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+          <p className="truncate text-sm font-semibold text-white">
             {name}
           </p>
-          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+          <p className="truncate text-xs text-white/70">
             {session.user.role ?? "ไม่มีบทบาท"}
           </p>
         </div>
       </div>
-      <LogoutButton className="w-full justify-center" />
+      <LogoutButton className="w-full justify-center border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white" />
     </div>
   );
 }

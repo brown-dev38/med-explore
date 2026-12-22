@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { LogoutButton } from "@/components/logout-button";
 import { SiteFooter } from "@/components/site-footer";
 import { FacultyLogo } from "@/components/faculty-logo";
+import { BrandName } from "@/components/brand-name";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -96,10 +97,10 @@ function DashboardNav({
             href={pathname.startsWith("/dashboard") && academicYearId && (item.href.startsWith("/dashboard") || item.href === "/scan") ? `${item.href}?academicYearId=${encodeURIComponent(academicYearId)}` : item.href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-11 items-center rounded-xl py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${collapsed ? "justify-center px-0" : "gap-3 px-3"} ${
+            className={`flex min-h-11 items-center rounded-xl py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${collapsed ? "justify-center px-0" : "gap-3 px-3"} ${
               active
-                ? "bg-primary/10 text-primary ring-1 ring-primary/10"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-white/15 text-white ring-1 ring-white/20"
+                : "text-white/80 hover:bg-white/10 hover:text-white"
             }`}
           >
             <NavIcon name={item.icon} />
@@ -123,7 +124,7 @@ function NavFallback({ items, collapsed = false }: { items: DashboardNavItem[]; 
       {items.map((item) => (
         <span
           key={item.href}
-          className={`flex min-h-11 items-center rounded-lg py-2 text-sm font-medium text-muted-foreground/60 ${collapsed ? "justify-center px-0" : "gap-3 px-3"}`}
+          className={`flex min-h-11 items-center rounded-lg py-2 text-sm font-medium text-white/50 ${collapsed ? "justify-center px-0" : "gap-3 px-3"}`}
         >
           <NavIcon name={item.icon} />
           <span className={collapsed ? "sr-only" : "truncate"}>{item.label}</span>
@@ -195,17 +196,27 @@ export function DashboardShell({
     <div className="min-h-dvh bg-background">
       <a href="#dashboard-content" className="sr-only z-90 rounded-lg bg-primary p-3 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">ข้ามไปเนื้อหาหลัก</a>
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogContent id="dashboard-mobile-sidebar" variant="drawer">
-          <DialogHeader className="border-b p-5 pr-12">
-            <DialogTitle className="flex items-center gap-2"><FacultyLogo />{brand}</DialogTitle>
-            <DialogDescription>{subtitle ?? "เมนูการใช้งาน"}</DialogDescription>
+        <DialogContent
+          id="dashboard-mobile-sidebar"
+          variant="drawer"
+          className="border-r border-white/10 bg-[#17392d] text-white [&_[data-slot=dialog-close]]:text-white/80 [&_[data-slot=dialog-close]]:hover:bg-white/10 [&_[data-slot=dialog-close]]:hover:text-white"
+        >
+          <DialogHeader className="border-b border-white/10 p-5 pr-12">
+            <DialogTitle className="flex items-center gap-3 text-white">
+              <FacultyLogo />
+              <span className="min-w-0 leading-tight">
+                <span className="block text-[15px] font-bold">คณะแพทยศาสตร์</span>
+                <span className="block text-xs font-medium text-white/85">มหาวิทยาลัยพะเยา</span>
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-white/70">{subtitle ?? "เมนูการใช้งาน"}</DialogDescription>
           </DialogHeader>
           <nav aria-label="เมนูหลักบนมือถือ" className="flex-1 space-y-1.5 overflow-y-auto px-3 py-6">
             <Suspense fallback={<NavFallback items={navItems} />}>
               <DashboardNav items={navItems} onNavigate={() => setMobileOpen(false)} />
             </Suspense>
           </nav>
-          {userSlot && <div className="border-t bg-muted/20 p-4">{userSlot}</div>}
+          {userSlot && <div className="border-t border-white/10 bg-black/15 p-4">{userSlot}</div>}
         </DialogContent>
       </Dialog>
 
@@ -213,19 +224,20 @@ export function DashboardShell({
       <aside
         id="dashboard-sidebar"
         aria-label="แถบเมนูหลัก"
-        className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex ${sidebarExpanded ? "w-64" : "w-20"}`}
+        className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#17392d] text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex ${sidebarExpanded ? "w-64" : "w-20"}`}
       >
-        <div className={`flex h-20 shrink-0 items-center border-b ${sidebarExpanded ? "gap-2.5 px-5" : "justify-center px-3"}`}>
+        <div className={`flex h-20 shrink-0 items-center border-b border-white/10 ${sidebarExpanded ? "gap-3 px-4" : "justify-center px-3"}`}>
           <FacultyLogo />
           <div className={sidebarExpanded ? "min-w-0" : "sr-only"}>
-            <p className="truncate text-sm font-bold text-foreground">
-              {brand}
+            <p className="leading-tight text-white">
+              <span className="block text-[15px] font-bold">คณะแพทยศาสตร์</span>
+              <span className="block text-xs font-medium text-white/85">มหาวิทยาลัยพะเยา</span>
             </p>
-            {subtitle && (
-              <p className="truncate text-xs text-muted-foreground">
+            {/* {subtitle && (
+              <p className="mt-0.5 truncate text-[11px] text-white/70">
                 {subtitle}
               </p>
-            )}
+            )} */}
           </div>
         </div>
 
@@ -236,15 +248,15 @@ export function DashboardShell({
         </nav>
 
         {userSlot && (
-          <div className={`border-t bg-muted/20 py-4 ${sidebarExpanded ? "px-4" : "px-3"}`}>
-            {sidebarExpanded ? userSlot : <LogoutButton iconOnly className="h-11 w-full justify-center px-0" />}
+          <div className={`border-t border-white/10 bg-black/15 py-4 ${sidebarExpanded ? "px-4" : "px-3"}`}>
+            {sidebarExpanded ? userSlot : <LogoutButton iconOnly className="h-11 w-full justify-center border-white/20 bg-white/10 px-0 text-white hover:bg-white/20 hover:text-white" />}
           </div>
         )}
       </aside>
 
       {/* Main Content Area */}
       <div className={`flex min-h-dvh flex-col transition-[padding] duration-200 motion-reduce:transition-none ${sidebarExpanded ? "lg:pl-64" : "lg:pl-20"}`}>
-        <header className="sticky top-0 z-30 flex min-h-20 items-center gap-3 border-b bg-card/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:h-20 lg:px-8 lg:py-0">
+        <header className="sticky top-0 z-30 flex min-h-20 items-center gap-3 border-b bg-[#ffffff] px-4 py-3 sm:px-6 lg:h-20 lg:px-8 lg:py-0">
           <Button
             type="button"
             variant="ghost"
@@ -272,11 +284,15 @@ export function DashboardShell({
             {sidebarExpanded ? <PanelLeftClose className="size-5" aria-hidden="true" /> : <PanelLeftOpen className="size-5" aria-hidden="true" />}
           </Button>
           <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+          <span className="shrink-0 text-sm font-bold tracking-tight sm:text-base">
+            <BrandName brand={brand} />
+          </span>
+          <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
           <Suspense fallback={<span className="text-sm text-muted-foreground">แดชบอร์ด</span>}>
             <DashboardBreadcrumb items={navItems} />
           </Suspense>
         </header>
-        <main id="dashboard-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 outline-none sm:px-6 lg:px-8 lg:py-9">
+        <main id="dashboard-content" tabIndex={-1} className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-7 outline-none sm:px-6 lg:px-8 lg:py-9">
           {children}
         </main>
         <SiteFooter />

@@ -82,7 +82,16 @@ export function ActivitiesManager({
 }) {
   const { data: items, setData: setItems, refresh } = useLiveActivityData("/api/activities", initial);
   const [selectedYearId, setSelectedYearId] = useState(() => academicYears.find((year) => year.status === "ACTIVE")?.id ?? "");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const visibleItems = selectedYearId ? items.filter((item) => item.academicYearId === selectedYearId) : items;
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const offset = (currentPage - 1) * pageSize;
+  const pageItems = visibleItems.slice(offset, offset + pageSize);
+  const pageNumbers = Array.from(new Set([1, currentPage - 1, currentPage, currentPage + 1, totalPages]))
+    .filter((number) => number >= 1 && number <= totalPages)
+    .sort((a, b) => a - b);
   const selectedYear = academicYears.find((year) => year.id === selectedYearId);
   const [form, setForm] = useState(emptyForm);
   const [createOpen, setCreateOpen] = useState(false);
@@ -245,19 +254,41 @@ export function ActivitiesManager({
           <CardDescription className="text-xs">
             คลิกที่ชื่อกิจกรรมหรือปุ่มรายละเอียดเพื่อดูข้อมูลผู้ลงทะเบียนและจัดการ QR Code
           </CardDescription>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Label htmlFor="activity-year-filter">ปีการศึกษาที่ต้องการดู</Label>
-            <select
-              id="activity-year-filter"
-              value={selectedYearId}
-              onChange={(event) => setSelectedYearId(event.target.value)}
-              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
-            >
-              <option value="">ทุกปีการศึกษา</option>
-              {academicYears.map((year) => (
-                <option key={year.id} value={year.id}>{year.code}{year.status === "ACTIVE" ? " (เปิดใช้งาน)" : ""}</option>
-              ))}
-            </select>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="activity-year-filter">ปีการศึกษาที่ต้องการดู</Label>
+              <select
+                id="activity-year-filter"
+                value={selectedYearId}
+                onChange={(event) => {
+                  setSelectedYearId(event.target.value);
+                  setPage(1);
+                }}
+                className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+              >
+                <option value="">ทุกปีการศึกษา</option>
+                {academicYears.map((year) => (
+                  <option key={year.id} value={year.id}>{year.code}{year.status === "ACTIVE" ? " (เปิดใช้งาน)" : ""}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="activity-page-size">แสดง</Label>
+              <select
+                id="activity-page-size"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm"
+              >
+                {[10, 20, 50, 100].map((size) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+              <span className="text-sm text-muted-foreground">กิจกรรมต่อหน้า</span>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0 pt-3">
@@ -272,7 +303,7 @@ export function ActivitiesManager({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {visibleItems.length === 0 && (
+              {pageItems.length === 0 && (
                 <TableRow>
                   <TableCell
                     colSpan={5}
@@ -282,22 +313,22 @@ export function ActivitiesManager({
                   </TableCell>
                 </TableRow>
               )}
-              {visibleItems.map((act) => {
+              {pageItems.map((act) => {
                 const statusInfo = STATUS_CONFIG[act.status];
                 return (
                   <TableRow key={act.id}>
-                    <TableCell>
+                    <TableCell className="min-w-[220px] max-w-md whitespace-normal">
                       <Link
                         href={`${detailBasePath}/${act.id}`}
-                        className="font-semibold text-foreground hover:text-primary transition-colors flex items-center gap-1.5"
+                        className="font-semibold text-foreground hover:text-primary transition-colors inline-flex items-start gap-1.5 break-words"
                       >
-                        {act.title}
-                        <ExternalLink className="h-3 w-3 opacity-60" />
+                        <span>{act.title}</span>
+                        <ExternalLink className="mt-1 h-3 w-3 shrink-0 opacity-60" />
                       </Link>
                       {act.location && (
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                          <MapPin className="h-3 w-3" />
-                          {act.location}
+                        <div className="flex items-start gap-1 text-xs text-muted-foreground mt-0.5 break-words">
+                          <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                          <span>{act.location}</span>
                         </div>
                       )}
                     </TableCell>
@@ -325,7 +356,7 @@ export function ActivitiesManager({
                         {act.participantCount} คน
                       </span>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="whitespace-normal text-right">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         <Button
                           variant="outline"
@@ -391,6 +422,36 @@ export function ActivitiesManager({
             </TableBody>
           </Table>
         </CardContent>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 sm:px-5">
+          <p className="text-sm text-muted-foreground">
+            แสดง {pageItems.length ? offset + 1 : 0}–{offset + pageItems.length} จาก {visibleItems.length} กิจกรรม
+          </p>
+          <nav aria-label="หน้ารายการกิจกรรม" className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+              ก่อนหน้า
+            </Button>
+            {pageNumbers.map((number, index) => (
+              <span key={number} className="inline-flex items-center gap-2">
+                {index > 0 && number - pageNumbers[index - 1] > 1 && (
+                  <span aria-hidden="true" className="text-muted-foreground">…</span>
+                )}
+                <Button
+                  size="sm"
+                  variant={number === currentPage ? "default" : "outline"}
+                  aria-label={`หน้า ${number}`}
+                  aria-current={number === currentPage ? "page" : undefined}
+                  onClick={() => setPage(number)}
+                >
+                  {number}
+                </Button>
+              </span>
+            ))}
+            <Button size="sm" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>
+              ถัดไป
+            </Button>
+            <span className="text-sm text-muted-foreground">หน้า {currentPage} / {totalPages}</span>
+          </nav>
+        </div>
       </Card>
 
       {/* Modal สร้างกิจกรรมใหม่ */}

@@ -5,7 +5,7 @@ export const metadata = { title: "สมัครสมาชิก | MedExplore
 
 export default function RegisterPage() {
   return (
-    <AuthShell title="สมัครสมาชิก" description="">
+    <AuthShell title="สมัครสมาชิก" description="" backHref="/login" backLabel="กลับหน้าเข้าสู่ระบบ">
       <RegisterForm />
     </AuthShell>
   );
