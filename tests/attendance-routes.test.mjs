@@ -15,6 +15,7 @@ function routes(principal, { validQr = true, yearStatus = "ACTIVE", yearId = 1n,
     "@/lib/dal": { getCurrentUser: async () => principal },
     "@/lib/permissions": permissions, "@/lib/validation": validation, "@/lib/api": api,
     "@/lib/participations": participations, "@/lib/qr": { hashQrToken: () => "hash" },
+    "@/lib/rate-limit": { checkRateLimit: () => ({ allowed: true, remaining: 30, retryAfterSeconds: 0 }) },
     "@/lib/prisma": { prisma: {
       activity: { findUnique: async () => ({ id: 4n }) },
       qrSession: { findFirst: async (query) => { qrReads.push(query); return validQr ? {

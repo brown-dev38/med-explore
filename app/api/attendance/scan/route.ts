@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { attendanceScanSchema } from "@/lib/validation";
 import { errorResponse, successResponse } from "@/lib/api";
 import { hashQrToken } from "@/lib/qr";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { AttendanceError, recordAttendance } from "@/lib/attendance";
 import { toAttendanceDto } from "@/lib/participations";
 import { scheduleAttendanceReview } from "@/lib/attendance-worker";
@@ -31,6 +32,13 @@ function validateSessionYear(session: NonNullable<Awaited<ReturnType<typeof find
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return errorResponse("กรุณาเข้าสู่ระบบ", 401);
+  const limit = checkRateLimit(`qr-scan:${user.id}`, 30, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { message: "ตรวจสอบรหัส QR ถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const params = new URL(req.url).searchParams;
   const parsed = attendanceScanSchema.safeParse({ token: params.get("token"), academicYearId: params.get("academicYearId") ?? undefined });
   if (!parsed.success) return errorResponse("ไม่พบรหัส QR ที่ถูกต้อง", 400);
@@ -46,6 +54,13 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return errorResponse("กรุณาเข้าสู่ระบบ", 401);
+  const limit = checkRateLimit(`qr-scan:${user.id}`, 30, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { message: "ส่งคำขอเช็คอินถี่เกินไป กรุณารอสักครู่แล้วลองใหม่" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = attendanceScanSchema.safeParse(body);

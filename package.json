@@ -16,6 +16,7 @@
     "db:deploy:production": "node scripts/production.mjs migrate",
     "db:bootstrap": "node scripts/production.mjs bootstrap",
     "lint": "eslint",
+    "test:production": "node --test tests/production-auth-cookies.test.mjs tests/production-bootstrap.test.mjs tests/production-env.test.mjs tests/production-security-perf.test.mjs tests/request-origin.test.mjs tests/stylesheet-recovery.test.mjs",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
