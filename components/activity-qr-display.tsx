@@ -10,8 +10,48 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 function SaveQrButton({ qr }: { qr: QrSessionDto }) {
   const purpose = qr.purpose === "CHECK_IN" ? "check-in" : "check-out";
+  const filename = `medexplore-${purpose}-${qr.id}.png`;
+
+  async function handleDownload() {
+    let downloadUrl = qr.qrDataUrl;
+    try {
+      const img = new window.Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("load failed"));
+        img.src = qr.qrDataUrl;
+      });
+      const size = img.naturalWidth || 1024;
+      const headerHeight = Math.round(size * 0.14);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size + headerHeight;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#17392d";
+        ctx.font = `bold ${Math.round(size * 0.055)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`รหัส: ${qr.token}`, canvas.width / 2, headerHeight * 0.6);
+        ctx.drawImage(img, 0, headerHeight, size, size);
+        downloadUrl = canvas.toDataURL("image/png");
+      }
+    } catch {
+      downloadUrl = qr.qrDataUrl;
+    }
+
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
   return (
-    <Button variant="outline" size="sm" nativeButton={false} render={<a href={qr.qrDataUrl} download={`medexplore-${purpose}-${qr.id}.png`} />}>
+    <Button type="button" variant="outline" size="sm" onClick={handleDownload}>
       <Download className="size-3.5" aria-hidden="true" />บันทึก PNG
     </Button>
   );
@@ -28,6 +68,9 @@ export function ActivityQrDisplay({ qr, activityTitle, remaining }: {
 
   return (
     <div className="flex w-full shrink-0 flex-col items-center gap-3 sm:w-52">
+      <div className="w-full rounded-lg border bg-background px-3 py-1.5 text-center font-mono text-sm font-bold tracking-widest text-foreground shadow-xs">
+        รหัส: {qr.token}
+      </div>
       <button type="button" onClick={() => setExpanded(true)} aria-label={`ขยาย QR Code ${purpose}`} aria-haspopup="dialog" aria-expanded={expanded} className="rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
         <Image src={qr.qrDataUrl} alt={`QR Code ${purpose} สำหรับ ${activityTitle}`} width={1024} height={1024} unoptimized className="size-52 rounded-xl border bg-white p-2 shadow-sm" />
       </button>
@@ -38,7 +81,12 @@ export function ActivityQrDisplay({ qr, activityTitle, remaining }: {
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="gap-4 p-4 sm:max-w-3xl sm:p-6">
           <DialogHeader>
-            <DialogTitle>QR Code {purpose}</DialogTitle>
+            <DialogTitle className="flex flex-wrap items-center gap-3">
+              <span>QR Code {purpose}</span>
+              <span className="rounded-lg border bg-muted/40 px-3 py-0.5 font-mono text-base font-bold tracking-widest text-foreground">
+                รหัส: {qr.token}
+              </span>
+            </DialogTitle>
             <p className="break-words text-sm font-medium">{activityTitle}</p>
             <DialogDescription>{qr.expiresAt === null ? "ไม่กำหนดเวลา · สแกนเช็คอินแล้วรับดาวสีเหลืองทันที · ใช้ได้จนกว่าผู้จัดจะปิด QR" : `ใช้ได้ถึง ${formatThaiDateTime(qr.expiresAt)} · ภาพที่บันทึกจะหมดอายุตามเวลานี้เช่นกัน`}</DialogDescription>
           </DialogHeader>

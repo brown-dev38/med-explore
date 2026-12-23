@@ -99,3 +99,57 @@ test("production QR links use the configured public origin and fail before writi
   assert.equal((await POST(request())).status, 503);
   assert.equal(writes, 1, "invalid production origin must not create an unusable QR session");
 });
+
+test("QR tokens default to 6 digits and allow custom 6-digit tokens while rejecting invalid or duplicate ones", async () => {
+  const qr = loadTypeScript("../lib/qr.ts", { "server-only": {} });
+  const seenHashes = new Set();
+  const { POST } = loadTypeScript("../app/api/qr-sessions/route.ts", {
+    qrcode: { toDataURL: async (url) => `data:image/png;base64,${Buffer.from(url).toString("base64")}` },
+    "@/lib/prisma": { prisma: {
+      activity: { findUnique: async () => ({ id: 4n }) },
+      qrSession: { create: async ({ data }) => {
+        if (seenHashes.has(data.tokenHash)) {
+          const err = new Error("Duplicate");
+          err.code = "P2002";
+          throw err;
+        }
+        seenHashes.add(data.tokenHash);
+        return { id: 9n, ...data };
+      } },
+    } },
+    "@/lib/dal": { getCurrentUser: async () => ({ id: "1", roles: ["ADMIN"], permissions: [] }) },
+    "@/lib/permissions": loadTypeScript("../lib/permissions.ts"),
+    "@/lib/validation": loadTypeScript("../lib/validation.ts"),
+    "@/lib/api": loadTypeScript("../lib/api.ts"),
+    "@/lib/audit": { recordAudit: async () => {} },
+    "@/lib/qr": qr,
+    "@/lib/attendance-worker": { scheduleAttendanceReview() {} },
+  });
+
+  const autoRes = await POST(new Request("https://example.test/api/qr-sessions", {
+    method: "POST", body: JSON.stringify({ activityId: "4", purpose: "CHECK_IN", ttlMinutes: 15, token: "" }),
+  }));
+  assert.equal(autoRes.status, 201);
+  const autoData = (await autoRes.json()).data;
+  assert.match(autoData.token, /^\d{6}$/);
+
+  const customRes = await POST(new Request("https://example.test/api/qr-sessions", {
+    method: "POST", body: JSON.stringify({ activityId: "4", purpose: "CHECK_IN", ttlMinutes: 15, token: "654321" }),
+  }));
+  assert.equal(customRes.status, 201);
+  const customData = (await customRes.json()).data;
+  assert.equal(customData.token, "654321");
+  assert.equal(new URL(customData.scanUrl).searchParams.get("token"), "654321");
+
+  const dupRes = await POST(new Request("https://example.test/api/qr-sessions", {
+    method: "POST", body: JSON.stringify({ activityId: "4", purpose: "CHECK_IN", ttlMinutes: 15, token: "654321" }),
+  }));
+  assert.equal(dupRes.status, 409);
+
+  for (const badToken of ["12345", "1234567", "abcdef", "12ab56"]) {
+    const badRes = await POST(new Request("https://example.test/api/qr-sessions", {
+      method: "POST", body: JSON.stringify({ activityId: "4", purpose: "CHECK_IN", ttlMinutes: 15, token: badToken }),
+    }));
+    assert.equal(badRes.status, 400);
+  }
+});

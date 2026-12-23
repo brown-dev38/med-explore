@@ -60,18 +60,36 @@ export async function POST(req: Request) {
   if (!activity) return errorResponse("ไม่พบกิจกรรม", 404);
 
   const ttlMinutes = parsed.data.ttlMinutes ?? DEFAULT_TTL_MINUTES;
-  const token = generateQrToken();
+  const customToken = parsed.data.token;
   const expiresAt = parsed.data.ttlMinutes === null ? null : new Date(Date.now() + ttlMinutes * 60 * 1000);
 
-  const session = await prisma.qrSession.create({
-    data: {
-      activityId,
-      createdBy: BigInt(user.id),
-      purpose: parsed.data.purpose,
-      tokenHash: hashQrToken(token),
-      expiresAt,
-    },
-  });
+  let token = customToken ?? generateQrToken();
+  let session;
+  const maxAttempts = customToken ? 1 : 5;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      session = await prisma.qrSession.create({
+        data: {
+          activityId,
+          createdBy: BigInt(user.id),
+          purpose: parsed.data.purpose,
+          tokenHash: hashQrToken(token),
+          expiresAt,
+        },
+      });
+      break;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code !== "P2002") throw error;
+      if (customToken) {
+        return errorResponse("รหัส QR 6 หลักนี้ถูกใช้งานแล้ว กรุณาใช้รหัสอื่น", 409);
+      }
+      token = generateQrToken();
+    }
+  }
+  if (!session) {
+    return errorResponse("ไม่สามารถสุ่มรหัส QR ใหม่ได้ กรุณาลองอีกครั้ง", 409);
+  }
 
   const scanUrl = `${origin}/scan?token=${encodeURIComponent(token)}`;
   const qrDataUrl = await QRCode.toDataURL(scanUrl, { width: 1024, margin: 4 });

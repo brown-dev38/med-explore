@@ -87,9 +87,11 @@ function formatRemaining(totalSeconds: number): string {
 export function ActivityDetail({
   activity,
   participants,
+  canEditCompletedSchedule = false,
 }: {
   activity: ActivityDto;
   participants: ParticipationDto[];
+  canEditCompletedSchedule?: boolean;
 }) {
   const [status, setStatus] = useState<ActivityStatus>(activity.status);
   const { data: rows, refresh: refreshParticipants, failed: participantsRefreshFailed } = useLiveActivityData(`/api/activities/${activity.id}/participations`, participants, 5000);
@@ -107,6 +109,7 @@ export function ActivityDetail({
   const purpose = "CHECK_IN";
   const [ttl, setTtl] = useState("15");
   const [noExpiry, setNoExpiry] = useState(false);
+  const [customToken, setCustomToken] = useState("");
   const { qr, setQr, remaining, restoring: restoringQr, error: qrRestoreError, notice: qrNotice, retryRestore } = useActivityQr(activity.id);
   const [busy, setBusy] = useState(false);
 
@@ -205,6 +208,11 @@ export function ActivityDetail({
 
   async function generateQr() {
     if (busy || restoringQr || qrRestoreError) return;
+    const trimmedToken = customToken.trim();
+    if (trimmedToken && !/^\d{6}$/.test(trimmedToken)) {
+      toast.error("รหัส QR Token ต้องเป็นตัวเลข 6 หลัก หรือเว้นว่างเพื่อสุ่มอัตโนมัติ");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/qr-sessions", {
@@ -214,6 +222,7 @@ export function ActivityDetail({
           activityId: activity.id,
           purpose,
           ttlMinutes: noExpiry ? null : Number(ttl) || 15,
+          ...(trimmedToken ? { token: trimmedToken } : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -222,6 +231,7 @@ export function ActivityDetail({
         return;
       }
       setQr(json.data);
+      setCustomToken("");
       toast.success(
         `สร้าง QR ${purpose === "CHECK_IN" ? "เช็คอิน" : "เช็คเอาท์"} สำเร็จ`,
       );
@@ -426,9 +436,10 @@ export function ActivityDetail({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {status === "DRAFT" && activity.status === "DRAFT" && (
-                <ActivityScheduleEditor activity={activity} disabled={busy} />
-              )}
+              {(status === "DRAFT" || status === "PUBLISHED" || (canEditCompletedSchedule && status === "COMPLETED")) &&
+                (activity.status === "DRAFT" || activity.status === "PUBLISHED" || (canEditCompletedSchedule && activity.status === "COMPLETED")) && (
+                  <ActivityScheduleEditor activity={activity} disabled={busy} allowCompleted={canEditCompletedSchedule} />
+                )}
               {status === "DRAFT" && (
                 <ActivityPublishButton
                   endsAt={activity.endsAt}
@@ -498,7 +509,7 @@ export function ActivityDetail({
             </CardTitle>
           </div>
           <CardDescription className="text-xs">
-            แบบกำหนดเวลาให้ดาวเมื่อ QR หมดอายุ ส่วนแบบไม่กำหนดเวลาให้ดาวทันทีเมื่อเช็คอินสำเร็จ
+            นิสิตจะได้รับดาวสีเหลืองทันทีเมื่อสแกนหรือกรอกรหัสเช็คอินสำเร็จ
           </CardDescription>
         </CardHeader>
         <CardContent className="p-6 pt-2">
@@ -520,6 +531,22 @@ export function ActivityDetail({
                 onChange={(e) => setTtl(e.target.value)}
                 disabled={busy || noExpiry}
                 className="w-28"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-custom-token" className="text-xs">
+                รหัส QR (6 หลัก)
+              </Label>
+              <Input
+                id="qr-custom-token"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="สุ่มอัตโนมัติ"
+                value={customToken}
+                onChange={(e) => setCustomToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                disabled={busy}
+                className="w-36 font-mono tracking-widest"
               />
             </div>
             <Button onClick={generateQr} disabled={busy || restoringQr || Boolean(qrRestoreError)} className="gap-2">

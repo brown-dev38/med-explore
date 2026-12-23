@@ -29,6 +29,14 @@
           </conditions>
           <action type="CustomResponse" statusCode="400" statusReason="Bad Request" statusDescription="Unexpected host" />
         </rule>
+        <!-- Toggle enabled="true" (or Enable/Disable in IIS Manager -> URL Rewrite) for maintenance mode -->
+        <rule name="Maintenance Mode" enabled="false" stopProcessing="true">
+          <match url=".*" />
+          <conditions>
+            <add input="{REQUEST_URI}" pattern="^/maintenance\.html$" ignoreCase="true" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="maintenance.html" />
+        </rule>
         <rule name="Next.js on loopback" stopProcessing="true">
           <match url="(.*)" />
           <serverVariables>

@@ -51,7 +51,7 @@ function scanStateFrom(res: Response, json: ScanResponse): ScanState {
     const evaluation = json.data?.evaluation;
     return {
       status: "ok",
-      message: `บันทึกเช็คอินสำเร็จ · ${evaluation?.message ?? "รอรับดาวสีเหลืองอัตโนมัติหลัง QR หมดอายุ"}`,
+      message: `บันทึกเช็คอินสำเร็จ · ${evaluation?.message ?? "ได้รับดาวสีเหลืองอัตโนมัติ 1 ดาว"}`,
     };
   }
   if (res.status === 409) {

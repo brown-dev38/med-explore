@@ -1,8 +1,8 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 
 export function generateQrToken(): string {
-  return randomBytes(32).toString("base64url");
+  return randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
 export function hashQrToken(token: string): string {

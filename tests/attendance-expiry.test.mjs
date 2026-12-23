@@ -54,10 +54,10 @@ test("a later QR expiry stays attached to the check-in; earlier expired sessions
   assert.equal((await api.evaluate(later)).yellowStarPoints, 1);
 });
 
-test("legacy check-ins resolve their QR expiry without requiring checkout", async () => {
+test("legacy check-ins resolve immediately to checkInAt without requiring checkout", async () => {
   const api = setup({ due: null });
-  assert.equal((await api.evaluate(expiresAt)).yellowStarPoints, 1);
-  assert.equal(api.state.participation.reviewDueAt, expiresAt);
+  assert.equal((await api.evaluate(checkInAt)).yellowStarPoints, 1);
+  assert.equal(api.state.participation.reviewDueAt, checkInAt);
 });
 
 test("no check-in, future check-ins, nonstudents and unpublished activities cannot earn a star", async () => {
@@ -148,8 +148,7 @@ test("the check-in transaction revalidates timed and unlimited QRs and stores th
     const pending = recordAttendance({ participationId: 1n, eventType: "CHECK_IN", method: "QR", occurredAt: new Date(), recordedBy: 2n, qrSessionId: 9n });
     if (valid) {
       await pending;
-      if (deadline) assert.equal(stored, deadline);
-      else assert.ok(stored instanceof Date && stored >= startedAt && stored <= new Date());
+      assert.ok(stored instanceof Date && stored >= startedAt && stored <= new Date());
       assert.equal(records, 1);
     } else {
       await assert.rejects(pending, (error) => error.status === 400);

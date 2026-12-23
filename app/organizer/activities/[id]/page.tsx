@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/dal";
-import { PERMISSIONS } from "@/lib/permissions";
+import { hasRole, PERMISSIONS, ROLES } from "@/lib/permissions";
 import { parseId } from "@/lib/api";
 import { toActivityDto } from "@/lib/activities";
 import { toParticipationDto } from "@/lib/participations";
@@ -29,7 +29,7 @@ async function ActivityDetailContent({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePermission(PERMISSIONS.ACTIVITY_MANAGE);
+  const user = await requirePermission(PERMISSIONS.ACTIVITY_MANAGE);
 
   const { id } = await params;
   const activityId = parseId(id);
@@ -48,6 +48,7 @@ async function ActivityDetailContent({
     <ActivityDetail
       activity={toActivityDto(activity)}
       participants={participations.map(toParticipationDto)}
+      canEditCompletedSchedule={hasRole(user, ROLES.ADMIN)}
     />
   );
 }

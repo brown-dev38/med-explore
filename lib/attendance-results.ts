@@ -22,13 +22,7 @@ export async function evaluateAttendance(tx: Prisma.TransactionClient, participa
   const attendedMinutes = invalidOrder ? 0 : calculateAttendedMinutes(checkIn?.occurredAt ?? null, checkOut?.occurredAt ?? null);
   let reviewDueAt = participation.reviewDueAt;
   if (checkIn && !reviewDueAt && !manuallyRejected) {
-    const session = await tx.qrSession.findFirst({
-      where: { activityId: participation.activityId, purpose: "CHECK_IN", createdAt: { lte: checkIn.occurredAt },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: checkIn.occurredAt } }],
-        AND: [{ OR: [{ revokedAt: null }, { revokedAt: { gt: checkIn.occurredAt } }] }] },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { expiresAt: true },
-    });
-    reviewDueAt = session ? session.expiresAt ?? checkIn.occurredAt : participation.activity.endsAt;
+    reviewDueAt = checkIn.occurredAt;
   }
   const checkedIn = Boolean(checkIn && checkIn.occurredAt <= now);
   const due = checkedIn && Boolean(reviewDueAt && reviewDueAt <= now);

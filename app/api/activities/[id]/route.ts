@@ -71,24 +71,24 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   const { title, description, location, startsAt, endsAt, status } =
     parsed.data;
 
+  const isAdmin = hasRole(user, ROLES.ADMIN);
   const editsSchedule = startsAt !== undefined || endsAt !== undefined;
-  if (editsSchedule && !hasRole(user, ROLES.ADMIN) && !hasRole(user, ROLES.ORGANIZER)) {
+  if (editsSchedule && !isAdmin && !hasRole(user, ROLES.ORGANIZER)) {
     return errorResponse("เฉพาะผู้ดูแลและผู้จัดกิจกรรมเท่านั้นที่แก้ไขเวลาและเกณฑ์ขั้นต่ำได้", 403);
   }
-  if (editsSchedule && current.status !== "DRAFT") {
-    return errorResponse("แก้ไขเวลาและเกณฑ์ขั้นต่ำได้เฉพาะกิจกรรมฉบับร่างเท่านั้น", 409);
+  const canEditCompletedSchedule = isAdmin && current.status === "COMPLETED";
+  if (editsSchedule && current.status !== "DRAFT" && current.status !== "PUBLISHED" && !canEditCompletedSchedule) {
+    return errorResponse("แก้ไขวันและเวลากิจกรรมได้เฉพาะกิจกรรมฉบับร่าง กำลังเปิดรับลงทะเบียน หรือสิ้นสุดแล้ว (สำหรับผู้ดูแลระบบ)", 409);
   }
 
-  const editsDetails =
+  const editsNonScheduleDetails =
     title !== undefined ||
     description !== undefined ||
-    location !== undefined ||
-    startsAt !== undefined ||
-    endsAt !== undefined;
+    location !== undefined;
 
   if (
     (current.status === "COMPLETED" || current.status === "CANCELLED") &&
-    editsDetails
+    (editsNonScheduleDetails || (editsSchedule && !canEditCompletedSchedule))
   ) {
     return errorResponse("กิจกรรมที่สิ้นสุดหรือถูกยกเลิกแล้วแก้ไขไม่ได้", 409);
   }

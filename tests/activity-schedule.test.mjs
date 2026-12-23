@@ -112,26 +112,34 @@ test("a concurrent schedule or status change prevents publication using stale ti
   }
 });
 
-test("ADMIN and ORGANIZER can edit draft start/end times, with old and new dates in the audit trail", async () => {
+test("ADMIN and ORGANIZER can edit draft and published start/end times, with old and new dates in the audit trail", async () => {
   for (const role of ["ADMIN", "ORGANIZER"]) {
-    const api = routes(principal(role));
-    const response = await api.patch();
-    assert.equal(response.status, 200);
-    const { data } = await response.json();
-    assert.equal(data.startsAt, schedule.startsAt);
-    assert.equal(data.endsAt, schedule.endsAt);
-    assert.equal(data.status, "DRAFT");
-    assert.deepEqual(api.calls, ["find", "update"]);
-    assert.deepEqual(api.audits[0].details, {
-      title: fixture.title, status: "DRAFT",
-      previousStartsAt: fixture.startsAt.toISOString(), previousEndsAt: fixture.endsAt.toISOString(), ...schedule,
-    });
+    for (const status of ["DRAFT", "PUBLISHED"]) {
+      const api = routes(principal(role), { status });
+      const response = await api.patch();
+      assert.equal(response.status, 200);
+      const { data } = await response.json();
+      assert.equal(data.startsAt, schedule.startsAt);
+      assert.equal(data.endsAt, schedule.endsAt);
+      assert.equal(data.status, status);
+      assert.deepEqual(api.calls, ["find", "update"]);
+      assert.deepEqual(api.audits[0].details, {
+        title: fixture.title, status,
+        previousStartsAt: fixture.startsAt.toISOString(), previousEndsAt: fixture.endsAt.toISOString(), ...schedule,
+      });
+    }
   }
 });
 
-test("published, completed and cancelled schedules cannot be changed, including a simultaneous draft status override", async () => {
-  for (const role of ["ADMIN", "ORGANIZER"]) {
-    for (const status of ["PUBLISHED", "COMPLETED", "CANCELLED"]) {
+test("completed schedules can be edited by ADMIN only; cancelled schedules and ORGANIZER completed edits are blocked", async () => {
+  const adminCompleted = routes(principal("ADMIN"), { status: "COMPLETED" });
+  const okRes = await adminCompleted.patch();
+  assert.equal(okRes.status, 200);
+  assert.equal((await okRes.json()).data.startsAt, schedule.startsAt);
+  assert.deepEqual(adminCompleted.calls, ["find", "update"]);
+
+  for (const [role, statuses] of [["ADMIN", ["CANCELLED"]], ["ORGANIZER", ["COMPLETED", "CANCELLED"]]]) {
+    for (const status of statuses) {
       for (const body of [schedule, { startsAt: schedule.startsAt }, { endsAt: schedule.endsAt }, { ...schedule, status: "DRAFT" }]) {
         const api = routes(principal(role), { status });
         assert.equal((await api.patch(body)).status, 409);
@@ -249,8 +257,9 @@ function editor(status = "DRAFT", changes = {}) {
   };
 }
 
-test("the schedule editor is absent for every non-draft status", () => {
-  for (const status of ["PUBLISHED", "COMPLETED", "CANCELLED"]) assert.deepEqual(editor(status).render(), []);
+test("the schedule editor is absent for cancelled status and for completed unless allowCompleted is true", () => {
+  for (const status of ["COMPLETED", "CANCELLED"]) assert.deepEqual(editor(status).render(), []);
+  assert.ok(editor("PUBLISHED").render().some((node) => node.type === "button"));
 });
 
 test("opening pre-fills timing and saving submits local times as ISO dates without any minimum-minute field", async (context) => {

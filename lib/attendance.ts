@@ -52,8 +52,8 @@ async function writeEvents(tx: Prisma.TransactionClient, params: {
     if (!session || session.activityId !== participation.activityId || session.purpose !== "CHECK_IN" || session.revokedAt || (session.expiresAt !== null && session.expiresAt <= new Date())) {
       throw new AttendanceError("QR ไม่ถูกต้อง ถูกยกเลิก หรือหมดอายุแล้ว", 400);
     }
-    // Persist the selected QR's award deadline so later QRs cannot delay this check-in.
-    await tx.participation.update({ where: { id: participationId }, data: { reviewDueAt: session.expiresAt ?? new Date() } });
+    // Award yellow star immediately upon check-in.
+    await tx.participation.update({ where: { id: participationId }, data: { reviewDueAt: new Date() } });
   } else if (params.events.some((event) => event.eventType === "CHECK_IN")) {
     await tx.participation.update({ where: { id: participationId }, data: { reviewDueAt: null } });
   }

@@ -369,22 +369,24 @@ export function ActivitiesManager({
                           }
                         />
 
+                        {(act.status === "DRAFT" || act.status === "PUBLISHED" || (canDeleteAll && act.status === "COMPLETED")) && (
+                          <ActivityScheduleEditor
+                            activity={act}
+                            disabled={busy}
+                            allowCompleted={canDeleteAll}
+                            onSaved={(updated) => setItems((current) => current
+                              .map((item) => item.id === updated.id ? { ...item, ...updated } : item)
+                              .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt)))}
+                            onConflict={() => { void reload(); }}
+                          />
+                        )}
+
                         {act.status === "DRAFT" && (
-                          <>
-                            <ActivityScheduleEditor
-                              activity={act}
-                              disabled={busy}
-                              onSaved={(updated) => setItems((current) => current
-                                .map((item) => item.id === updated.id ? { ...item, ...updated } : item)
-                                .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt)))}
-                              onConflict={() => { void reload(); }}
-                            />
-                            <ActivityPublishButton
-                              endsAt={act.endsAt}
-                              onPublish={() => promptPublish(act)}
-                              disabled={busy}
-                            />
-                          </>
+                          <ActivityPublishButton
+                            endsAt={act.endsAt}
+                            onPublish={() => promptPublish(act)}
+                            disabled={busy}
+                          />
                         )}
 
                         {act.status === "PUBLISHED" && (
